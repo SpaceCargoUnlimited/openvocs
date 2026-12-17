@@ -57,7 +57,7 @@
     // the text changed, so everyone acknowledges once more.
     const STORAGE_KEY = "ov-recording-notice-ack-v1";
     const CLASSIFICATION = "CONFIDENTIAL";
-    const FOOTER = "VOICE2DOC · REC-600 / CMP-009 · © Space Cargo Unlimited S.A.S. · " + CLASSIFICATION;
+    const FOOTER = "VOICE2DOC · REC-600 / REC-609 / CMP-009 · © Space Cargo Unlimited S.A.S. · " + CLASSIFICATION;
 
     const TEXT = {
         en: {
