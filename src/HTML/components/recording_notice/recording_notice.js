@@ -47,8 +47,14 @@
     // window.__v2dNotice: also set by the VOICE2DOC injected add-on, so that
     // only one notice is shown when both are present.
     if (window.__ovRecordingNotice || window.__v2dNotice) return;
-    if (typeof RECORDING_NOTICE !== "undefined" && RECORDING_NOTICE === false) return;
+    if (typeof RECORDING_NOTICE !== "undefined" && RECORDING_NOTICE === false) {
+        // also keeps a Dockerfile-injected VOICE2DOC add-on from showing
+        window.__ovRecordingNotice = window.__v2dNotice = { disabled: true };
+        return;
+    }
 
+    // New key on purpose (the VOICE2DOC add-on used v2d-recording-notice-ack-v1):
+    // the text changed, so everyone acknowledges once more.
     const STORAGE_KEY = "ov-recording-notice-ack-v1";
     const CLASSIFICATION = "CONFIDENTIAL";
     const FOOTER = "VOICE2DOC · REC-600 / CMP-009 · © Space Cargo Unlimited S.A.S. · " + CLASSIFICATION;
@@ -108,7 +114,7 @@
         .dlg .foot{color:#9aa0ab;font-size:11px;margin-top:14px}
         .dlg button.ok{background:#2f6feb;color:#fff;border:0;border-radius:7px;padding:8px 14px;font:inherit;cursor:pointer;margin-top:10px}
         .dlg button.lang{float:right;background:transparent;color:#9aa0ab;border:1px solid #3a3f4b;border-radius:5px;padding:2px 8px;font-size:12px;cursor:pointer}
-    </style><div class="bar" id="bar" role="status"></div><div id="dlg"></div>`;
+    </style><div class="bar" id="bar" role="region" aria-label="Recording notice"></div><div id="dlg"></div>`;
 
     function acknowledged() {
         try {
