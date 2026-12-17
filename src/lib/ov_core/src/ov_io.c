@@ -3142,13 +3142,41 @@ error:
 
 /*----------------------------------------------------------------------------*/
 
+/* Answer a request with a status and no body, keeping the connection open;
+ * location (may be NULL) is sent as Location header. */
+static bool answer_empty(Connection *conn, uint16_t code, const char *phrase,
+                         const char *location) {
+
+    bool result = false;
+
+    ov_http_message *out = ov_http_create_status_string(
+        conn->io->config.http_message, (ov_http_version){.major = 1, .minor = 1},
+        code, phrase);
+
+    if (!out ||
+        !ov_http_message_add_header_string(out, "server",
+                                           conn->io->config.name) ||
+        (location && !ov_http_message_add_header_string(
+                         out, OV_HTTP_KEY_LOCATION, location)) ||
+        !ov_http_message_set_content_length(out, 0) ||
+        !ov_http_message_close_header(out))
+        goto error;
+
+    result = ov_io_send(conn->io, conn->socket,
+                        (ov_memory_pointer){.start = out->buffer->start,
+                                            .length = out->buffer->length});
+
+error:
+    ov_http_message_free(out);
+    return result;
+}
+
+/*----------------------------------------------------------------------------*/
+
 /* A directory requested without its trailing slash (e.g. /app/vocs_admin) is
  * redirected to it (/app/vocs_admin/), like other web servers do: its
  * index.html is served there and its relative urls resolve. */
 static bool redirect_directory(Connection *conn, const ov_http_message *msg) {
-
-    bool result = false;
-    ov_http_message *out = NULL;
 
     const char *uri = (const char *)msg->request.uri.start;
     size_t uri_len = msg->request.uri.length;
@@ -3174,26 +3202,10 @@ static bool redirect_directory(Connection *conn, const ov_http_message *msg) {
     location[path_len] = '/';
     memcpy(location + path_len + 1, uri + path_len, uri_len - path_len);
 
-    out = ov_http_create_status_string(
-        conn->io->config.http_message, (ov_http_version){.major = 1, .minor = 1},
-        301, OV_HTTP_MOVED_PERMANENTLY);
-
-    if (!out ||
-        !ov_http_message_add_header_string(out, "server",
-                                           conn->io->config.name) ||
-        !ov_http_message_add_header_string(out, OV_HTTP_KEY_LOCATION,
-                                           location) ||
-        !ov_http_message_set_content_length(out, 0) ||
-        !ov_http_message_close_header(out))
-        goto error;
-
-    result = ov_io_send(conn->io, conn->socket,
-                        (ov_memory_pointer){.start = out->buffer->start,
-                                            .length = out->buffer->length});
+    return answer_empty(conn, 301, OV_HTTP_MOVED_PERMANENTLY, location);
 
 error:
-    ov_http_message_free(out);
-    return result;
+    return false;
 }
 
 /*----------------------------------------------------------------------------*/
@@ -3234,8 +3246,9 @@ static bool process_get(Connection *conn,
         return answer_range(conn, path, range, msg, true);
 
     if (OV_FILE_SUCCESS != ov_file_read(path, &buffer, &size)) {
-        ov_log_error("failed to read file %s", path);
-        goto error;
+        // missing or unreadable: answered, the connection stays usable
+        ov_log_debug("failed to read file %s - 404", path);
+        return answer_empty(conn, 404, OV_HTTP_NOT_FOUND, NULL);
     }
 
     const char *ext = NULL;
@@ -3325,8 +3338,9 @@ static bool process_head(Connection *conn,
         return answer_range(conn, path, range, msg, false);
 
     if (OV_FILE_SUCCESS != ov_file_read(path, &buffer, &size)) {
-        ov_log_error("failed to read file %s", path);
-        goto error;
+        // missing or unreadable: answered, the connection stays usable
+        ov_log_debug("failed to read file %s - 404", path);
+        return answer_empty(conn, 404, OV_HTTP_NOT_FOUND, NULL);
     }
 
     const char *ext = NULL;
