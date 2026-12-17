@@ -47,6 +47,7 @@ PERS_ERROR_TIMEOUT = 5000;
 SIP = false;
 
 // ui options -----------------------------------------------------------------
+RECORDING_NOTICE = true; // recording banner + one-time acknowledgement dialog (components/recording_notice)
 COLOR_MODE = "dark"; // "dark" || "light"
 ACTIVITY_CONTENT = "display_name";
 

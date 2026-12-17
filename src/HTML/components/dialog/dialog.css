@@ -4,21 +4,21 @@
 
 :host([position=center]),
 :host([position=center_top]) {
-    top: 0;
+    top: var(--recording_notice_height, 0px);
     left: 0;
     width: 20rem;
     height: 10rem;
 }
 
 :host([position=left]) {
-    top: 0;
+    top: var(--recording_notice_height, 0px);
     left: 0;
     bottom: 0;
     width: 10rem;
 }
 
 :host([position=right]) {
-    top: 0;
+    top: var(--recording_notice_height, 0px);
     right: 0;
     bottom: 0;
     width: 10rem;
@@ -84,7 +84,7 @@
 :host([position=center_top]) #dialog_content {
     border-top-right-radius: 0.25rem;
     box-shadow: var(--element_inset_box_shadow);
-    top: 0px;
+    top: var(--recording_notice_height, 0px);
     margin: 0px auto;
     left: 0;
     right: 0;
@@ -127,7 +127,7 @@
 
 /* dialog warnings */
 #dialog #dialog_content.warning {
-    top: 0;
+    top: var(--recording_notice_height, 0px);
     width: 100%;
     min-height: 3rem;
     background-color: var(--yellow);
