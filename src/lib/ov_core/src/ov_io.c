@@ -47,6 +47,7 @@
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 
 #include <openssl/conf.h>
 #include <openssl/err.h>
@@ -3141,6 +3142,62 @@ error:
 
 /*----------------------------------------------------------------------------*/
 
+/* A directory requested without its trailing slash (e.g. /app/vocs_admin) is
+ * redirected to it (/app/vocs_admin/), like other web servers do: its
+ * index.html is served there and its relative urls resolve. */
+static bool redirect_directory(Connection *conn, const ov_http_message *msg) {
+
+    bool result = false;
+    ov_http_message *out = NULL;
+
+    const char *uri = (const char *)msg->request.uri.start;
+    size_t uri_len = msg->request.uri.length;
+
+    if (!uri || 0 == uri_len || '/' != uri[0])
+        goto error;
+
+    size_t path_len = 0;
+    while (path_len < uri_len && '?' != uri[path_len] && '#' != uri[path_len])
+        ++path_len;
+
+    char location[PATH_MAX] = {0};
+    if (uri_len + 2 > sizeof(location))
+        goto error;
+
+    for (size_t i = 0; i < uri_len; ++i) {
+        // never echo control characters into a header
+        if ((unsigned char)uri[i] < 0x21 || 0x7f == (unsigned char)uri[i])
+            goto error;
+    }
+
+    memcpy(location, uri, path_len);
+    location[path_len] = '/';
+    memcpy(location + path_len + 1, uri + path_len, uri_len - path_len);
+
+    out = ov_http_create_status_string(
+        conn->io->config.http_message, (ov_http_version){.major = 1, .minor = 1},
+        301, OV_HTTP_MOVED_PERMANENTLY);
+
+    if (!out ||
+        !ov_http_message_add_header_string(out, "server",
+                                           conn->io->config.name) ||
+        !ov_http_message_add_header_string(out, OV_HTTP_KEY_LOCATION,
+                                           location) ||
+        !ov_http_message_set_content_length(out, 0) ||
+        !ov_http_message_close_header(out))
+        goto error;
+
+    result = ov_io_send(conn->io, conn->socket,
+                        (ov_memory_pointer){.start = out->buffer->start,
+                                            .length = out->buffer->length});
+
+error:
+    ov_http_message_free(out);
+    return result;
+}
+
+/*----------------------------------------------------------------------------*/
+
 static bool process_get(Connection *conn,
                         const ov_http_message *msg) {
 
@@ -3159,8 +3216,16 @@ static bool process_get(Connection *conn,
 
     size_t path_len = strlen(path);
 
-    if (path[path_len - 1] == '/')
+    if (path[path_len - 1] == '/') {
+
         strcat(path, "index.html");
+
+    } else {
+
+        struct stat st = {0};
+        if (0 == stat(path, &st) && S_ISDIR(st.st_mode))
+            return redirect_directory(conn, msg);
+    }
 
     const ov_http_header *range =
         ov_http_header_get(msg->header, msg->config.header.capacity, "Range");
