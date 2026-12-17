@@ -80,10 +80,17 @@ $(OV_LOCAL_DIST_DIR)/etc/systemd/system: $(OPENVOCS_ROOT)/resources/systemd/glob
 	$(OV_QUIET)$(OV_MKDIR) $@
 	$(OV_QUIET)$(OV_COPY)  $</* $@
 
-$(OV_LOCAL_DIST_DIR)/srv/openvocs:  $(OPENVOCS_ROOT)/src/HTML
+# every file of src/HTML is a prerequisite: an edited file (not only an added or
+# removed entry of src/HTML itself) refreshes the copy; the copy is replaced,
+# so deleted files do not stay in the package
+OV_HTML_FILES := $(shell find $(OPENVOCS_ROOT)/src/HTML -type f)
+
+$(OV_LOCAL_DIST_DIR)/srv/openvocs:  $(OPENVOCS_ROOT)/src/HTML $(OV_HTML_FILES)
 	$(OV_QUIET)echo "Creating $@"
 	$(OV_QUIET)$(OV_MKDIR) $@
+	$(OV_QUIET)$(OV_RMDIR) $@/HTML
 	$(OV_QUIET)$(OV_COPY) $< $@
+	$(OV_QUIET)touch $@
 	$(OV_RM) $@/.gitignore
 	$(OV_RM) $@/.vscode
 	$(OV_RM) $@/HTML/.gitignore
