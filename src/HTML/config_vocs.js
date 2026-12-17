@@ -63,6 +63,8 @@ MULTI_TALK = false; //allow to talk in several loops at the same time
 
 SCREEN_KEYBOARD = false;
 
+// RECORDING_NOTICE = false; // hide the recording banner and acknowledgement dialog
+
 // admin interface ------------------------------------------------------------
 DEFAULT_MULTICAST_ADDRESS = "";
 

@@ -13,7 +13,7 @@
     flex-direction: column;
     gap: 0.313rem;
     overflow: auto;
-    height: calc(100vh - var(--menu_bar_height));
+    height: calc(100vh - var(--recording_notice_height, 0px) - var(--menu_bar_height));
 }
 
 /**
@@ -22,7 +22,7 @@ loops for grid layout ---------------------------------------------------------
 
 @media (min-width:481px) {
     #loops {
-        height: calc(100vh - var(--menu_bar_height) - var(--default_space));
+        height: calc(100vh - var(--recording_notice_height, 0px) - var(--menu_bar_height) - var(--default_space));
         display: grid;
         grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
         grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
