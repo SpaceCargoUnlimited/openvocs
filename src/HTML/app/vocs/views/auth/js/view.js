@@ -134,7 +134,8 @@ export async function init(view_id, authenticated) {
     document.getElementById("keyset").innerText = keyset;
     document.getElementById("version").innerText = VERSION_NUMBER;
 
-    if (await ov_Auth_Plugin.auto_login()) {
+    // already logged in (resumed session): the roles are displayed above
+    if (!authenticated && await ov_Auth_Plugin.auto_login()) {
         display_authorization();
         return;
     }
@@ -168,6 +169,8 @@ export function set_server_id(server_url, server_name) {
 }
 
 function populate_role_list() {
+    // filled again by each display_authorization
+    DOM.role_list.clear();
     let user = ov_Websockets.user();
     if (user.roles.length !== 0) {
         user.roles.sort();
