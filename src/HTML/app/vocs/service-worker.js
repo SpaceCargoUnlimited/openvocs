@@ -3,13 +3,24 @@
 
 const cache_name = "openvocs_v1"
 
+/* Only complete answers to GET requests can be cached: the Cache API refuses
+ * partial content (206, e.g. media fetched with a Range header). A failed
+ * cache write never fails the request. */
+async function store(request, network_response) {
+    if (request.method !== "GET" || network_response.status !== 200)
+        return;
+    try {
+        const cache = await caches.open(cache_name);
+        await cache.put(request, network_response.clone());
+    } catch (error) {
+        console.warn("(service worker) not cached: " + request.url, error);
+    }
+}
+
 async function network_first(request) {
     try {
         const network_response = await fetch(request);
-        if (network_response.ok) {
-            const cache = await caches.open(cache_name);
-            cache.put(request, network_response.clone());
-        }
+        store(request, network_response);
         return network_response;
     } catch (error) {
         const cached_response = await caches.match(request);
@@ -24,10 +35,7 @@ async function cache_first(request) {
     }
     try {
         const network_response = await fetch(request);
-        if (network_response.ok) {
-            const cache = await caches.open(cache_name);
-            cache.put(request, network_response.clone());
-        }
+        store(request, network_response);
         return network_response;
     } catch (error) {
         return Response.error();
@@ -36,10 +44,7 @@ async function cache_first(request) {
 
 async function cache_first_with_refresh(request) {
     const network_response_promise = fetch(request).then(async (network_response) => {
-        if (network_response.ok) {
-            const cache = await caches.open(cache_name);
-            cache.put(request, network_response.clone());
-        }
+        store(request, network_response);
         return network_response;
     });
 
