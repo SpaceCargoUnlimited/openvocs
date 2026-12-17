@@ -29,6 +29,7 @@
 */
 
 import * as ov_Auth from "/lib/ov_auth.js";
+import * as ov_Auth_Plugin from "/lib/ov_auth_plugin.js";
 import * as ov_Websockets from "/lib/ov_websocket_list.js";
 import ov_Login_Form from "/components/authentication_form/login_form.js";
 import ov_Branding from "/components/branding/branding.js";
@@ -68,6 +69,11 @@ export async function init(view_id) {
     });
 
     document.getElementById("version").innerText = VERSION_NUMBER;
+
+    if (await ov_Auth_Plugin.auto_login())
+        DOM.view_container.dispatchEvent(new CustomEvent("switch_view", {
+            detail: { origin: view_id, target: VIEW.CONFIG }
+        }));
 }
 
 export function display_disconnect_notice(error) {

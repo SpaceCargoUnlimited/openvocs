@@ -32,6 +32,7 @@ import * as Loop_View from "./loop_view.js";
 import * as ov_Websockets from "/lib/ov_websocket_list.js";
 import * as ov_WebRTCs from "/lib/ov_media/ov_webrtc_list.js";
 import * as ov_Auth from "/lib/ov_auth.js";
+import * as ov_Auth_Plugin from "/lib/ov_auth_plugin.js";
 
 import * as ov_Web_Storage from "/lib/ov_utils/ov_web_storage.js";
 
@@ -87,7 +88,8 @@ export function init() {
             await ov_Auth.logout();
             DOM.loading_screen.hide();
             console.log("(vc) logged out");
-            ov_Websockets.reload_page();
+            if (!await ov_Auth_Plugin.logout())
+                ov_Websockets.reload_page();
         } catch (error) {
             console.warn("(vc) failed to log out, error:", error);
         }

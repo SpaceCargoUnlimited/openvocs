@@ -29,6 +29,7 @@
 */
 import * as ov_Websockets from "/lib/ov_websocket_list.js";
 import * as ov_Auth from "/lib/ov_auth.js";
+import * as ov_Auth_Plugin from "/lib/ov_auth_plugin.js";
 import * as ov_DB from "/lib/ov_db.js";
 import * as CSS from "/css/css.js";
 
@@ -88,7 +89,8 @@ export async function init(view_id, authenticated) {
 
     document.getElementById("logout_button").onclick = async () => {
         await ov_Auth.logout();
-        ov_Websockets.reload_page();
+        if (!await ov_Auth_Plugin.logout())
+            ov_Websockets.reload_page();
     }
 
     DOM.login_form.addEventListener("login_triggered", async (event) => {
@@ -131,6 +133,11 @@ export async function init(view_id, authenticated) {
     const keyset = urlParams.get('keysetname');
     document.getElementById("keyset").innerText = keyset;
     document.getElementById("version").innerText = VERSION_NUMBER;
+
+    if (await ov_Auth_Plugin.auto_login()) {
+        display_authorization();
+        return;
+    }
 
     DOM.login_form.focus_user_input();
 }

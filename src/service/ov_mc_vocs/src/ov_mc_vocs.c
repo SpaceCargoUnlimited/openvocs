@@ -43,6 +43,7 @@
 
 #include <ov_base/ov_plugin_system.h>
 #include <ov_vocs/ov_vocs.h>
+#include <ov_vocs/ov_vocs_auth_plugin.h>
 
 #define CONFIG_PATH                                                            \
     OPENVOCS_ROOT                                                              \
@@ -63,6 +64,7 @@ int main(int argc, char **argv) {
     ov_io *io = NULL;
 
     ov_database_export_symbols_for_plugins();
+    ov_vocs_export_symbols_for_plugins();
     ov_plugin_system_load_dir(0);
 
     ov_event_loop_config loop_config = (ov_event_loop_config){

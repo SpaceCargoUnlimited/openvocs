@@ -28,6 +28,7 @@
         ------------------------------------------------------------------------
 */
 #include "../include/ov_vocs.h"
+#include "../include/ov_vocs_auth_plugin.h"
 
 #include <ov_base/ov_utils.h>
 
@@ -35,6 +36,8 @@
 #include <ov_base/ov_timed.h>
 #include <ov_base/ov_event_keys.h>
 #include <ov_base/ov_json_value.h>
+#include <ov_base/ov_plugin_system.h>
+#include <ov_base/ov_string.h>
 
 #include <ov_core/ov_broadcast_registry.h>
 #include <ov_core/ov_event_api.h>
@@ -88,7 +91,20 @@ struct ov_vocs {
 
     ov_client_registry *client_registry;
     ov_timed *timed;
+
+    // authentication plugin, see ov_vocs_auth_plugin.h
+    bool auth_plugin_set;
+    ov_vocs_auth_plugin auth_plugin;
 };
+
+/*----------------------------------------------------------------------------*/
+
+static struct {
+
+    bool set;
+    ov_vocs_auth_plugin plugin;
+
+} g_auth_plugin = {0};
 
 /*
  *      ------------------------------------------------------------------------
@@ -3042,10 +3058,60 @@ ov_vocs *ov_vocs_create(ov_vocs_config config) {
         }
     }
 
+    if (g_auth_plugin.set) {
+
+        vocs->auth_plugin = g_auth_plugin.plugin;
+        vocs->auth_plugin_set = true;
+
+        ov_vocs_auth_plugin_env env = (ov_vocs_auth_plugin_env){
+            .loop = config.loop, .io = config.io, .db = config.db};
+
+        if (vocs->auth_plugin.start &&
+            !vocs->auth_plugin.start(vocs->auth_plugin.userdata, &env)) {
+
+            ov_log_error("authentication plugin %s failed to start",
+                         ov_string_sanitize(vocs->auth_plugin.name));
+
+            vocs->auth_plugin_set = false;
+            goto error;
+        }
+
+        ov_log_info("authentication plugin %s enabled",
+                    ov_string_sanitize(vocs->auth_plugin.name));
+    }
+
     return vocs;
 error:
     ov_vocs_free(vocs);
     return NULL;
+}
+
+/*----------------------------------------------------------------------------*/
+
+bool ov_vocs_auth_plugin_register(const ov_vocs_auth_plugin *plugin) {
+
+    if (!plugin) {
+        g_auth_plugin.set = false;
+        g_auth_plugin.plugin = (ov_vocs_auth_plugin){0};
+        return true;
+    }
+
+    if (!plugin->login) {
+        ov_log_error("authentication plugin without login function");
+        return false;
+    }
+
+    g_auth_plugin.plugin = *plugin;
+    g_auth_plugin.set = true;
+    return true;
+}
+
+/*----------------------------------------------------------------------------*/
+
+bool ov_vocs_export_symbols_for_plugins(void) {
+
+    return ov_plugin_system_export_symbol_for_plugin(
+        OV_VOCS_AUTH_PLUGIN_REGISTER_SYMBOL, ov_vocs_auth_plugin_register);
 }
 
 /*----------------------------------------------------------------------------*/
@@ -3070,6 +3136,10 @@ void *ov_vocs_free(void *self) {
         return self;
 
     vocs->timed = ov_timed_free(vocs->timed);
+
+    if (vocs->auth_plugin_set && vocs->auth_plugin.stop)
+        vocs->auth_plugin.stop(vocs->auth_plugin.userdata);
+    vocs->auth_plugin_set = false;
 
     vocs->client_registry = ov_client_registry_free(vocs->client_registry);
     vocs->backend = ov_mc_backend_free(vocs->backend);

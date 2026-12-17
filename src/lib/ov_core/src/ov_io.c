@@ -43,6 +43,7 @@
 #include <ov_base/ov_linked_list.h>
 #include <ov_base/ov_utf8.h>
 
+#include <ctype.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <sys/socket.h>
@@ -153,6 +154,10 @@ typedef struct Connection {
 
         // bytes delivered since the last JSON value
         uint64_t open_json;
+
+        /* Header fields of the upgrade request, lower case names, see
+         * ov_io_get_handshake_header. */
+        ov_json_value *handshake_headers;
 
     } websocket;
 
@@ -285,6 +290,8 @@ static void *connection_free(void *self) {
     conn->io_data.out.buffer = ov_buffer_free(conn->io_data.out.buffer);
     conn->io_data.out.queue = ov_list_free(conn->io_data.out.queue);
     conn->websocket.fragments = ov_buffer_free(conn->websocket.fragments);
+    conn->websocket.handshake_headers =
+        ov_json_value_free(conn->websocket.handshake_headers);
 
     /* The start of a JSON value the peer did not complete was set in front of
      * the first message of the next connection with the same socket. */
@@ -2880,6 +2887,43 @@ static bool websocket_close(ov_io *self, Connection *conn, uint16_t code) {
 
 /*----------------------------------------------------------------------------*/
 
+bool ov_io_get_handshake_header(ov_io *self, int socket, const char *name,
+                                char *value, size_t size) {
+
+    bool result = false;
+
+    if (!self || !name || !value || 0 == size)
+        goto error;
+
+    value[0] = 0;
+
+    char key[256] = {0};
+    size_t length = strlen(name);
+    if (length >= sizeof(key))
+        goto error;
+
+    for (size_t c = 0; c < length; c++)
+        key[c] = (char)tolower((unsigned char)name[c]);
+
+    /* same access as ov_io_send: connections are used from the event loop */
+    Connection *conn = ov_dict_get(self->connections, (void *)(intptr_t)socket);
+
+    const char *str = conn ? ov_json_string_get(ov_json_object_get(
+                                 conn->websocket.handshake_headers, key))
+                           : NULL;
+
+    if (str && strlen(str) < size) {
+        strncpy(value, str, size);
+        result = true;
+    }
+
+    return result;
+error:
+    return false;
+}
+
+/*----------------------------------------------------------------------------*/
+
 bool ov_io_send(ov_io *self, int socket, const ov_memory_pointer buffer) {
 
     bool result = false;
@@ -3358,6 +3402,45 @@ error:
 
 /*----------------------------------------------------------------------------*/
 
+/* Header fields of a request as a JSON object, names in lower case: the first
+ * of several fields with the same name is kept. */
+static ov_json_value *headers_to_json(const ov_http_message *msg) {
+
+    ov_json_value *out = ov_json_object();
+    if (!out)
+        return NULL;
+
+    for (size_t i = 0; i < msg->config.header.capacity; i++) {
+
+        const ov_http_header *header = &msg->header[i];
+        if (!header->name.start || 0 == header->name.length)
+            break;
+
+        char name[256] = {0};
+        if (header->name.length >= sizeof(name))
+            continue;
+
+        for (size_t c = 0; c < header->name.length; c++)
+            name[c] = (char)tolower(header->name.start[c]);
+
+        if (ov_json_object_get(out, name))
+            continue;
+
+        char *value = calloc(1, header->value.length + 1);
+        if (value && header->value.length)
+            memcpy(value, header->value.start, header->value.length);
+        ov_json_value *val = value ? ov_json_string(value) : NULL;
+        value = ov_data_pointer_free(value);
+
+        if (!val || !ov_json_object_set(out, name, val))
+            val = ov_json_value_free(val);
+    }
+
+    return out;
+}
+
+/*----------------------------------------------------------------------------*/
+
 static bool process_handshake(Connection *conn, const ov_http_message *msg,
                               const ov_http_message *response) {
 
@@ -3382,6 +3465,9 @@ static bool process_handshake(Connection *conn, const ov_http_message *msg,
 
         return answer_and_close(conn, msg, 404, OV_HTTP_NOT_FOUND);
     }
+
+    ov_json_value_free(conn->websocket.handshake_headers);
+    conn->websocket.handshake_headers = headers_to_json(msg);
 
     if (!io_send(self, conn,
                  (ov_memory_pointer){.start = response->buffer->start,

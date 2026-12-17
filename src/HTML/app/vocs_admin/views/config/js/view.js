@@ -35,6 +35,7 @@ import * as Config_Layout from "../../layout/js/layout.js";
 
 import * as ov_DB from "/lib/ov_db.js";
 import * as ov_Auth from "/lib/ov_auth.js";
+import * as ov_Auth_Plugin from "/lib/ov_auth_plugin.js";
 
 // import custom HTML elements
 import ov_Nav from "/components/nav/nav.js";
@@ -123,7 +124,8 @@ export async function init(view_id, container) {
 
     DOM.logout_button.addEventListener("click", async () => {
         await ov_Auth.logout();
-        ov_Websockets.reload_page();
+        if (!await ov_Auth_Plugin.logout())
+            ov_Websockets.reload_page();
     });
 
     // todo: rewrite import/export

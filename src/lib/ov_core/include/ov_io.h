@@ -245,6 +245,23 @@ bool ov_io_enable_websocket_events(ov_io *self,
                                             int socket,
                                             ov_json_value *msg));
 
+/**
+ *      Get a header field of the request a websocket was opened with
+ *      (e.g. set by a reverse proxy in front of the server).
+ *
+ *      @param self     instance pointer
+ *      @param socket   websocket connection
+ *      @param name     header field name (case ignored)
+ *      @param value    buffer to fill with the value, empty if not found
+ *      @param size     size of value
+ *
+ *      @returns true if the field is set and fits into value
+ */
+bool ov_io_get_handshake_header(ov_io *self, int socket, const char *name,
+                                char *value, size_t size);
+
+/*----------------------------------------------------------------------------*/
+
 bool ov_io_debug_websocket(ov_io *self, bool on);
 bool ov_io_debug_ssl(ov_io *self, bool on);
 

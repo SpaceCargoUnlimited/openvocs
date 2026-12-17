@@ -864,6 +864,46 @@ static void client_login(void *userdata, const char *name,
     const char *client_id =
         ov_json_string_get(ov_json_object_get(input, OV_KEY_CLIENT));
 
+    /* authentication plugin, see ov_vocs_auth_plugin.h */
+
+    char plugin_user[OV_VOCS_AUTH_USER_MAX] = {0};
+
+    if (vocs->auth_plugin_set) {
+
+        switch (vocs->auth_plugin.login(vocs->auth_plugin.userdata, socket,
+                                        input, plugin_user)) {
+
+            case OV_VOCS_AUTH_ACCEPT:
+
+                plugin_user[OV_VOCS_AUTH_USER_MAX - 1] = 0;
+
+                if (0 != plugin_user[0] &&
+                    ov_vocs_db_check_id_exists(vocs->config.db, plugin_user)) {
+
+                    user = plugin_user;
+                    goto login_session_user;
+                }
+
+                ov_log_error("VOCS AUTHENTICATE plugin %s accepted unknown "
+                             "user at %i",
+                             ov_string_sanitize(vocs->auth_plugin.name),
+                             socket);
+
+                send_error_response(vocs, input, socket, OV_ERROR_CODE_AUTH,
+                                    OV_ERROR_DESC_AUTH);
+                goto error;
+
+            case OV_VOCS_AUTH_REJECT:
+
+                send_error_response(vocs, input, socket, OV_ERROR_CODE_AUTH,
+                                    OV_ERROR_DESC_AUTH);
+                goto error;
+
+            default:
+                break;
+        }
+    }
+
     const char *session_user =
         ov_event_session_get_user(vocs->user_sessions, client_id);
 

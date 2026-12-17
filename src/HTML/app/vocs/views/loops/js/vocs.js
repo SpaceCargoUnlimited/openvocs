@@ -34,6 +34,7 @@ import ov_Websocket from "/lib/ov_websocket.js";
 import * as ov_Websockets from "/lib/ov_websocket_list.js";
 import * as ov_WebRTCs from "/lib/ov_media/ov_webrtc_list.js";
 import * as ov_Auth from "/lib/ov_auth.js";
+import * as ov_Auth_Plugin from "/lib/ov_auth_plugin.js";
 import * as ov_DB from "/lib/ov_db.js";
 import * as ov_Vocs from "/lib/ov_vocs.js";
 
@@ -156,6 +157,9 @@ export async function render(container) {
                 console.error("Incomplete or invalid session information. Clear session.");
                 ov_Auth.clear_session(websocket);
             }
+
+            if (await ov_Auth_Plugin.on_login_failed())
+                return;
 
             await View.ask_for_relogin();
             if (!websocket.authorized)
